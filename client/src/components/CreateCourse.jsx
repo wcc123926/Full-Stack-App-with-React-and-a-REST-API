@@ -1,180 +1,285 @@
-// Imports the necessary hooks and React context for state management
 import { useState, useContext } from "react";
 import axios from "axios";
-import { UserContext } from "../context/UserContext"; // Importing UserContext to access authenticated user data
-import { useNavigate } from "react-router-dom"; // Importing useNavigate for programmatic navigation
+import { UserContext } from "../context/UserContext";
+import { useNavigate } from "react-router-dom";
 
-// CreateCourse component for handling course creation
 const CreateCourse = () => {
-  const navigate = useNavigate(); // Hook to navigate programmatically
-  const { authUser } = useContext(UserContext); // Access the authenticated user from UserContext
+  const navigate = useNavigate();
+  const { authUser } = useContext(UserContext);
 
-  // State to manage the course details being input by the user
   const [course, setCourse] = useState({
-    userId: authUser.id, // Store the authenticated user's ID
-    title: "", // Course title
-    description: "", // Course description
-    estimatedTime: "", // Estimated time to complete the course
-    materialsNeeded: "", // Materials needed for the course
+    userId: authUser.id,
+    title: "",
+    description: "",
+    estimatedTime: "",
+    materialsNeeded: "",
   });
 
-  // State to hold validation errors
-  const [errors, setErrors] = useState({
-    title: false, // Flag for title field error
-    description: false, // Flag for description field error
-    other: [], // Array to hold other error messages
-  });
+  const [errors, setErrors] = useState([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitSuccess, setSubmitSuccess] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
-  // Function to handle changes in the form fields
-  const handleChange = (e) => {
-    // Update the course state with the new value for the changed field
-    setCourse({
-      ...course,
-      [e.target.name]: e.target.value,
-    });
-    // Clear the error for this field when the user starts typing
-    if (e.target.name === 'title' || e.target.name === 'description') {
-      setErrors(prev => ({ ...prev, [e.target.name]: false }));
+  const validateField = (name, value) => {
+    const fieldErrors = [];
+    
+    switch (name) {
+      case "title":
+        if (!value || !value.trim()) {
+          fieldErrors.push("请提供课程标题");
+        } else if (value.length > 255) {
+          fieldErrors.push("课程标题不能超过255个字符");
+        }
+        break;
+      case "description":
+        if (!value || !value.trim()) {
+          fieldErrors.push("请提供课程描述");
+        } else if (value.length > 5000) {
+          fieldErrors.push("课程描述不能超过5000个字符");
+        }
+        break;
+      case "estimatedTime":
+        if (value && value.length > 100) {
+          fieldErrors.push("预计时间不能超过100个字符");
+        }
+        break;
+      case "materialsNeeded":
+        if (value && value.length > 500) {
+          fieldErrors.push("所需材料不能超过500个字符");
+        }
+        break;
+      default:
+        break;
     }
+    
+    return fieldErrors;
   };
 
-  // Function to handle form submission
+  const validateForm = () => {
+    const allErrors = [];
+    
+    // 验证必填字段
+    const titleErrors = validateField("title", course.title);
+    const descriptionErrors = validateField("description", course.description);
+    const estimatedTimeErrors = validateField("estimatedTime", course.estimatedTime);
+    const materialsNeededErrors = validateField("materialsNeeded", course.materialsNeeded);
+    
+    allErrors.push(...titleErrors, ...descriptionErrors, ...estimatedTimeErrors, ...materialsNeededErrors);
+    
+    return allErrors;
+  };
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    
+    setCourse({
+      ...course,
+      [name]: value,
+    });
+    
+    // 实时验证当前字段
+    const fieldErrors = validateField(name, value);
+    
+    // 更新错误列表，移除该字段的旧错误，添加新错误
+    setErrors(prev => {
+      const filteredErrors = prev.filter(err => {
+        // 移除与当前字段相关的旧错误
+        if (name === "title" && err.includes("标题")) return false;
+        if (name === "description" && err.includes("描述")) return false;
+        if (name === "estimatedTime" && err.includes("预计时间")) return false;
+        if (name === "materialsNeeded" && err.includes("所需材料")) return false;
+        return true;
+      });
+      return [...filteredErrors, ...fieldErrors];
+    });
+    
+    // 清除提交状态
+    setSubmitSuccess(false);
+    setSubmitError("");
+  };
+
   const handleSubmit = async (e) => {
-    e.preventDefault(); // Prevent default form submission behavior
-
-    // Validate title and description
-    const newErrors = {
-      title: !course.title.trim(), // Check if title is empty
-      description: !course.description.trim(), // Check if description is empty
-      other: [],
-    };
-
-    // If there are validation errors, update the errors state and stop submission
-    if (newErrors.title || newErrors.description) {
-      setErrors(newErrors);
+    e.preventDefault();
+    
+    // 表单验证
+    const validationErrors = validateForm();
+    if (validationErrors.length > 0) {
+      setErrors(validationErrors);
       return;
     }
-
+    
+    // 设置提交中状态
+    setIsSubmitting(true);
+    setErrors([]);
+    setSubmitSuccess(false);
+    setSubmitError("");
+    
     try {
-      // Send a POST request to create a new course
       const response = await axios.post(
-        "http://localhost:5000/api/courses", // API endpoint for creating courses
-        course, // Course data to be sent
+        "http://localhost:5000/api/courses",
+        course,
         {
           headers: {
-            "Content-Type": "application/json", // Specify content type
-            Authorization: `Basic ${authUser.authToken}`, // Use authUser's token for authentication
+            "Content-Type": "application/json",
+            Authorization: `Basic ${authUser.authToken}`,
           },
         }
       );
-
-      // If the course is created successfully (status code 201)
+      
       if (response.status === 201) {
-        const { courseId } = response.data; // Get course ID from response
-        navigate(`/courses/${courseId}`); // Redirect to the new course detail page
+        setSubmitSuccess(true);
+        const { courseId } = response.data;
+        // 延迟一点导航，让用户看到成功提示
+        setTimeout(() => {
+          navigate(`/courses/${courseId}`);
+        }, 1000);
       }
     } catch (error) {
-      // Handle errors from the API
+      console.error("Error creating course:", error);
+      
       if (error.response) {
         if (error.response.status === 400) {
-          // If a 400 (bad request) error, extract validation errors
-          setErrors(prev => ({ ...prev, other: error.response.data.errors || ["Validation error occurred."] }));
+          // 处理服务器返回的验证错误
+          const serverErrors = error.response.data.errors || ["验证失败，请检查输入"];
+          setErrors(serverErrors);
+        } else if (error.response.status === 401) {
+          setSubmitError("未授权，请重新登录");
+        } else if (error.response.status === 403) {
+          setSubmitError("没有权限执行此操作");
         } else {
-          // Handle other unexpected errors
-          setErrors(prev => ({ ...prev, other: ["An unexpected error occurred."] }));
+          setSubmitError(`服务器错误: ${error.response.status}`);
         }
+      } else if (error.request) {
+        setSubmitError("无法连接到服务器，请检查网络连接");
       } else {
-        // Handle network issues
-        setErrors(prev => ({ ...prev, other: ["No response from the server."] }));
+        setSubmitError("请求失败，请稍后重试");
       }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  // Function to handle cancel button click
   const handleCancel = (e) => {
-    e.preventDefault(); // Prevent default action
-    navigate("/"); // Redirect to home page
+    e.preventDefault();
+    navigate("/");
   };
 
   return (
     <main>
       <div className="wrap">
-        <h2>Create Course</h2>
-        {/* Display validation errors if any */}
-        {(errors.title || errors.description || errors.other.length > 0) && (
+        <h2>创建课程</h2>
+        
+        {/* 成功提示 */}
+        {submitSuccess && (
+          <div className="success--message">
+            <p>课程创建成功！正在跳转...</p>
+          </div>
+        )}
+        
+        {/* 错误提示 */}
+        {submitError && (
+          <div className="error--message">
+            <p>{submitError}</p>
+          </div>
+        )}
+        
+        {/* 验证错误 */}
+        {errors.length > 0 && (
           <div className="validation--errors">
-            <h3>Validation Errors</h3>
+            <h3>验证错误</h3>
             <ul>
-              {errors.title && <li>Please provide a value for Title</li>}
-              {errors.description && <li>Please provide a value for Description</li>}
-              {errors.other.map((error, index) => (
+              {errors.map((error, index) => (
                 <li key={index}>{error}</li>
               ))}
             </ul>
           </div>
         )}
 
-        {/* Course creation form */}
         <form onSubmit={handleSubmit}>
           <div className="main--flex">
             <div>
-              {/* Course Title input */}
-              <label htmlFor="courseTitle">Course Title</label>
+              <label htmlFor="courseTitle">课程标题 <span className="required">*</span></label>
               <input
                 id="courseTitle"
                 name="title"
                 type="text"
                 value={course.title}
                 onChange={handleChange}
+                disabled={isSubmitting}
+                placeholder="请输入课程标题（最多255个字符）"
               />
-              {/* Display course creator's name */}
+              <p className="field--hint">
+                已输入 {course.title.length}/255 个字符
+              </p>
+              
               <p>
-                By {authUser.firstName} {authUser.lastName}
+                由 {authUser.firstName} {authUser.lastName} 创建
               </p>
 
-              {/* Course Description textarea */}
-              <label htmlFor="courseDescription">Course Description</label>
+              <label htmlFor="courseDescription">课程描述 <span className="required">*</span></label>
               <textarea
                 id="courseDescription"
                 name="description"
                 value={course.description}
                 onChange={handleChange}
+                disabled={isSubmitting}
+                placeholder="请输入课程描述（最多5000个字符）"
               ></textarea>
+              <p className="field--hint">
+                已输入 {course.description.length}/5000 个字符
+              </p>
             </div>
             <div>
-              {/* Estimated Time input */}
-              <label htmlFor="estimatedTime">Estimated Time</label>
+              <label htmlFor="estimatedTime">预计时间</label>
               <input
                 id="estimatedTime"
                 name="estimatedTime"
                 type="text"
                 value={course.estimatedTime}
                 onChange={handleChange}
+                disabled={isSubmitting}
+                placeholder="例如：3小时（最多100个字符）"
               />
+              <p className="field--hint">
+                已输入 {course.estimatedTime.length}/100 个字符
+              </p>
 
-              {/* Materials Needed textarea */}
-              <label htmlFor="materialsNeeded">Materials Needed</label>
+              <label htmlFor="materialsNeeded">所需材料</label>
               <textarea
                 id="materialsNeeded"
                 name="materialsNeeded"
                 value={course.materialsNeeded}
                 onChange={handleChange}
+                disabled={isSubmitting}
+                placeholder="请输入所需材料（最多500个字符）"
               ></textarea>
+              <p className="field--hint">
+                已输入 {course.materialsNeeded.length}/500 个字符
+              </p>
             </div>
           </div>
-          {/* Submit button */}
-          <button className="button" type="submit">
-            Create Course
-          </button>
-          {/* Cancel button */}
-          <button className="button button-secondary" onClick={handleCancel}>
-            Cancel
-          </button>
+          
+          <div className="form--actions">
+            <button 
+              className="button" 
+              type="submit" 
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? "创建中..." : "创建课程"}
+            </button>
+            <button 
+              className="button button-secondary" 
+              onClick={handleCancel}
+              disabled={isSubmitting}
+              type="button"
+            >
+              取消
+            </button>
+          </div>
         </form>
       </div>
     </main>
   );
 };
 
-// Exports the CreateCourse component
 export default CreateCourse;
