@@ -65,7 +65,7 @@ router.get('/courses', asyncHandler(async (req, res) => {
 // GET /api/courses/:id 
 router.get('/courses/:id', asyncHandler(async (req, res) => {
   const course = await Course.findByPk(req.params.id, {
-    attributes: ['id', 'title', 'description', 'estimatedTime', 'materialsNeeded'],
+    attributes: ['id', 'title', 'description', 'estimatedTime', 'materialsNeeded', 'userId'],
     include: [{
       model: User,
       as: 'user',
@@ -75,7 +75,7 @@ router.get('/courses/:id', asyncHandler(async (req, res) => {
   if (course) {
     res.status(200).json(course);
   } else {
-    res.status(404).json({ message: 'Course not found' });
+    res.status(404).json({ errors: ['Course not found'] });
   }
 }));
 
@@ -123,12 +123,12 @@ router.delete('/courses/:id', authenticateUser, asyncHandler(async (req, res) =>
   const course = await Course.findByPk(req.params.id);
   if (course) {
     if (course.userId !== req.currentUser.id) {
-      return res.status(403).json({ message: 'You do not have permission to delete this course' });
+      return res.status(403).json({ errors: ['You do not have permission to delete this course'] });
     }
     await course.destroy();
     res.status(204).end();
   } else {
-    res.status(404).json({ message: 'Course not found' });
+    res.status(404).json({ errors: ['Course not found'] });
   }
 }));
 
