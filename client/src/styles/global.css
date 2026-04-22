@@ -251,57 +251,7 @@ textarea:focus {
   }
 }
 
-/* 新增样式：成功提示 */
-.success--message {
-  background: #d4edda;
-  color: #155724;
-  padding: 1rem;
-  border-radius: 0.5rem;
-  margin-bottom: 2.5rem;
-  border: 1px solid #c3e6cb;
-}
-
-.success--message p {
-  margin: 0;
-  font-weight: 400;
-}
-
-/* 新增样式：错误提示 */
-.error--message {
-  background: #f8d7da;
-  color: #721c24;
-  padding: 1rem;
-  border-radius: 0.5rem;
-  margin-bottom: 2.5rem;
-  border: 1px solid #f5c6cb;
-}
-
-.error--message p {
-  margin: 0;
-  font-weight: 400;
-}
-
-/* 新增样式：必填标记 */
-.required {
-  color: #dc3545;
-  font-weight: bold;
-}
-
-/* 新增样式：字段提示 */
-.field--hint {
-  font-size: 0.75rem;
-  color: #6c757d;
-  margin-top: -0.75rem;
-  margin-bottom: 1rem;
-  font-weight: 300;
-}
-
-/* 新增样式：表单操作按钮区域 */
-.form--actions {
-  margin-top: 1.5rem;
-}
-
-/* 新增样式：按钮禁用状态 */
+/* 按钮禁用状态 */
 .button:disabled {
   background: #6c757d;
   cursor: not-allowed;
@@ -326,23 +276,10 @@ textarea:focus {
   cursor: not-allowed;
 }
 
-/* 新增样式：输入框禁用状态 */
+/* 输入框禁用状态 */
 input:disabled,
 textarea:disabled {
   background-color: #e9ecef;
   cursor: not-allowed;
-  opacity: 0.7;
-}
-
-/* 新增样式：加载中状态 */
-.loading--container {
-  text-align: center;
-  padding: 3rem 0;
-}
-
-/* 新增样式：输入框占位符样式 */
-input::placeholder,
-textarea::placeholder {
-  color: #6c757d;
   opacity: 0.7;
 }
