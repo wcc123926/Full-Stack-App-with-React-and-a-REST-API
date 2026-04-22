@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { User, Course } = require('../models');
 const authenticateUser = require('../auth-middleware');
+const { ValidationError } = require('sequelize');
 
 // asyncHandler Function
 const asyncHandler = (cb) => {
@@ -9,6 +10,11 @@ const asyncHandler = (cb) => {
     try {
       await cb(req, res, next);
     } catch (err) {
+      // 处理Sequelize验证错误
+      if (err instanceof ValidationError) {
+        const errors = err.errors.map(e => e.message);
+        return res.status(400).json({ errors });
+      }
       next(err);
     }
   };
@@ -75,33 +81,39 @@ router.get('/courses/:id', asyncHandler(async (req, res) => {
 
 // POST /api/courses 
 router.post('/courses', authenticateUser, asyncHandler(async (req, res) => {
-  if (!req.body.title || !req.body.description) {
-    return res.status(400).json({ message: 'Missing required fields' });
+  try {
+    const course = await Course.create({
+      ...req.body,
+      userId: req.currentUser.id
+    });
+    
+    // Send the course ID in the response
+    res.status(201).json({ courseId: course.id }); // Ensure this line sends the course ID back
+  } catch (error) {
+    // 错误已经在asyncHandler中处理，但这里可以添加额外的日志
+    console.error('Error creating course:', error);
+    throw error; // 重新抛出让asyncHandler处理
   }
-  const course = await Course.create({
-    ...req.body,
-    userId: req.currentUser.id
-  });
-  
-  // Send the course ID in the response
-  res.status(201).json({ courseId: course.id }); // Ensure this line sends the course ID back
 }));
 
 
 // PUT /api/courses/:id 
 router.put('/courses/:id', authenticateUser, asyncHandler(async (req, res) => {
-  if (!req.body.title || !req.body.description) {
-    return res.status(400).json({ message: 'Missing required fields' });
-  }
-  const course = await Course.findByPk(req.params.id);
-  if (course) {
-    if (course.userId !== req.currentUser.id) {
-      return res.status(403).json({ message: 'You do not have permission to update this course' });
+  try {
+    const course = await Course.findByPk(req.params.id);
+    if (course) {
+      if (course.userId !== req.currentUser.id) {
+        return res.status(403).json({ errors: ['You do not have permission to update this course'] });
+      }
+      await course.update(req.body);
+      res.status(204).end();
+    } else {
+      res.status(404).json({ errors: ['Course not found'] });
     }
-    await course.update(req.body);
-    res.status(204).end();
-  } else {
-    res.status(404).json({ message: 'Course not found' });
+  } catch (error) {
+    // 错误已经在asyncHandler中处理，但这里可以添加额外的日志
+    console.error('Error updating course:', error);
+    throw error; // 重新抛出让asyncHandler处理
   }
 }));
 
